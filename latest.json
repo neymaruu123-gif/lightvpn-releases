@@ -1,8 +1,8 @@
 {
-  "versionCode": 1012,
-  "versionName": "1.0.9 (1012)",
-  "apkUrl": "https://raw.githubusercontent.com/neymaruu123-gif/lightvpn-releases/main/LightVPN-1.0.9-1012.apk",
-  "sha256": "c1e9d062e03838e24bc4d278968b3f4204382d674c3b304bc8ee83e822a07502",
+  "versionCode": 1013,
+  "versionName": "1.1.0 (1013)",
+  "apkUrl": "https://raw.githubusercontent.com/neymaruu123-gif/lightvpn-releases/main/LightVPN-1.1.0-1013.apk",
+  "sha256": "d4dc8b7f85d7bb5621fb1b3cc0e5123e2ff8d467ab1cbceefa78af6507d44aee",
   "notes": "",
   "mandatory": false
 }
