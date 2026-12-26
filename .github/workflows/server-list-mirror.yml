@@ -1,0 +1,42 @@
+# Keeps a copy of the panel's signed FREE server list (servers-free.json) in this release repo, so the app can still
+# update its servers when the panel is down (it reads raw.githubusercontent.com / cdn.jsdelivr.net copies).
+# The copy is only as trustworthy as its Ed25519 signature, which the app checks; VIP lists are never copied.
+# Copy this file to <release repo>/.github/workflows/ and set PANEL. The Mac builder keeps it when it republishes.
+name: server-list-mirror
+on:
+  schedule: [ { cron: "7,22,37,52 * * * *" } ]   # every 15 minutes
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: server-list-mirror, cancel-in-progress: false }
+env:
+  PANEL: https://yenaungonline.dpdns.org
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the signed list when it changed
+        run: |
+          set -euo pipefail
+          if ! curl -fsS -m 30 "$PANEL/api/v1/servers/free" -o /tmp/new.json; then
+            echo "::warning::panel unreachable - keeping the last copy"; exit 0
+          fi
+          if ! jq -e '.alg == "Ed25519" and (.payload|type) == "string" and (.signature|type) == "string"' /tmp/new.json >/dev/null; then
+            echo "::warning::panel did not return a signed list - keeping the last copy"; exit 0
+          fi
+          new=$(jq -r '.payload | fromjson | .version' /tmp/new.json)
+          old=$(jq -r '.payload | fromjson | .version' servers-free.json 2>/dev/null || echo 0)
+          [ "$new" -ge "$old" ] || { echo "panel list v$new is older than the copy v$old - not replacing"; exit 0; }
+          git config user.name "server-list-mirror"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! cmp -s /tmp/new.json servers-free.json; then
+            cp /tmp/new.json servers-free.json; git add servers-free.json; git commit -q -m "Server list v$new"
+          elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt $(( 50 * 86400 )) ]; then
+            # GitHub pauses scheduled workflows after 60 days without commits: leave a sign of life
+            date -u +%FT%TZ > .mirror-alive; git add .mirror-alive; git commit -q -m "Mirror alive"
+          else
+            echo "unchanged (v$new)"; exit 0
+          fi
+          git push -q || { git pull -q --rebase && git push -q; }
+          echo "mirrored v$new"
